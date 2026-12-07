@@ -1,0 +1,6 @@
+*.exe
+*.o
+water_tank
+test_input
+test_m2
+output.txt
