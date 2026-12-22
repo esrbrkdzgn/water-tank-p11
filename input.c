@@ -3,7 +3,18 @@
 #include <string.h>
 #include <errno.h>
 #include <limits.h>
+#include <ctype.h>
 #include "input.h"
+
+static int is_blank_line(const char *s) {
+    while (*s != '\0') {
+        if (!isspace((unsigned char)*s)) {
+            return 0;
+        }
+        s++;
+    }
+    return 1;
+}
 
 int read_records(const char *path, TankRecord *recs, int max_records, int *count) {
     FILE *fp = fopen(path, "r");
@@ -16,6 +27,7 @@ int read_records(const char *path, TankRecord *recs, int max_records, int *count
     int line_no = 1;
     int n = 0;
     int prev_minute = -1;
+    int pending_blank_line = 0;
 
     if (fgets(line, sizeof(line), fp) == NULL) {
         fprintf(stderr, "ERROR: invalid record at line %d\n", line_no);
@@ -26,6 +38,18 @@ int read_records(const char *path, TankRecord *recs, int max_records, int *count
     while (fgets(line, sizeof(line), fp) != NULL) {
         line_no++;
         line[strcspn(line, "\r\n")] = '\0';
+
+        if (is_blank_line(line)) {
+            if (pending_blank_line == 0) {
+                pending_blank_line = line_no;
+            }
+            continue;
+        }
+        if (pending_blank_line != 0) {
+            fprintf(stderr, "ERROR: invalid record at line %d\n", pending_blank_line);
+            fclose(fp);
+            return 1;
+        }
 
         if (n >= max_records) {
             fprintf(stderr, "ERROR: invalid record at line %d\n", line_no);
